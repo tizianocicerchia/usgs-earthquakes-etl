@@ -43,12 +43,12 @@ def init_db(db_path):
 
 
 # Watermark of the last loaded data, or 'now - 7 days' on the first run
-def get_updated_after(conn, now=None):
+def get_updated_after(conn, lookback_days=DEFAULT_LOOKBACK_DAYS, now=None):
     watermark = conn.execute("SELECT MAX(updated) FROM earthquakes").fetchone()[0]
     if watermark is not None:
         return watermark
     now = now or dt.datetime.now(dt.timezone.utc)
-    start = now - dt.timedelta(days=DEFAULT_LOOKBACK_DAYS)
+    start = now - dt.timedelta(days=lookback_days)
     return start.isoformat(timespec="milliseconds")
 
 

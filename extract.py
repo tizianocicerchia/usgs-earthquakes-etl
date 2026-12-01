@@ -6,12 +6,9 @@ logger = logging.getLogger(__name__)
 
 RAW_DIR = "raw"
 URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
-DEFAULT_PARAMS = {"format": "geojson", "minmagnitude": 2.5, "limit": 500}
 
 
 def extract_and_save(params, file_name):
-    if params is None:
-        params = DEFAULT_PARAMS
 
     logger.info("Requesting USGS API with params: %s", params)
     response = requests.get(URL, params=params, timeout=30)

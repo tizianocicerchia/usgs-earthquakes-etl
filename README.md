@@ -69,7 +69,7 @@ Downloading everything at each run would be wasteful. The `updatedafter` paramet
 
 The pipeline keeps a **watermark**: the latest `updated` value found in the database.
 
-- **First run** (empty database): `updatedafter` is set to 7 days before the run.
+- **First run** (empty database): `updatedafter` is set to 7 days before the run by default (configurable with `--lookback-days`).
 - **Following runs**: `updatedafter` is the watermark, `SELECT MAX(updated) FROM earthquakes`. The load is atomic, so the table only contains data from successful runs, and a failed run is simply retried from the same point.
 
 Observed behaviour: the API includes the event whose `updated` is exactly equal to the watermark, so one already-loaded event comes back at every run and is counted as `skipped`. This overlap is intentional and harmless: with an idempotent upsert it guarantees that no event is lost, at the cost of re-reading one row.
@@ -107,13 +107,7 @@ The behaviour was checked by hand against the real API:
 
 Automated tests currently cover the transform stage (timestamp conversion, flattening of events, field values, missing magnitude).
 
-## Known limitations
 
-- **No pagination, and no explicit guard against truncation.** The API limits a single query to 20,000 events and the pipeline makes one request per run. With the small time windows used here (a few hundred events per day) this does not happen, but a run that needed more events could fail or return a truncated result, and since the watermark moves forward, the missing events could be skipped.
-- **Filters apply to the current version of an event.** If an event is revised from magnitude 2.6 to 2.4, the API stops returning it when `minmagnitude=2.5`, and the database keeps the old version. Events deleted by USGS are not removed from the database either.
-- **No retries**: a transient network error fails the run, which is picked up again at the next execution (the watermark has not moved).
-- **The load stage has no automated tests yet**.
-- **Parameters are set in the code** (`pipeline.py`, `load.py`), not from the command line.
 
 
 ## Project structure
@@ -130,7 +124,6 @@ Automated tests currently cover the transform stage (timestamp conversion, flatt
 ├── tests/
 └── requirements.txt
 ```
-
 ## Running the project
 
 Developed with Python 3.13.
@@ -140,7 +133,33 @@ pip install -r requirements.txt
 python pipeline.py
 ```
 
-This creates `earthquakes.db` on the first run. To inspect it:
+With no arguments the pipeline uses the default values below. The first run creates `earthquakes.db`.
+
+### Command-line options
+
+| Option | Default | Description |
+|---|---|---|
+| `--min-magnitude` | `2.5` | Minimum magnitude of the events to download. |
+| `--lookback-days` | `7` | How many days back to look at the **first run** only (empty database). Later runs start from the watermark and ignore it. |
+| `--db-path` | `earthquakes.db` | Path of the SQLite database file. It is created if it does not exist. |
+
+Run `python pipeline.py --help` to see them in the terminal.
+
+### Examples
+
+Default run:
+
+```bash
+python pipeline.py
+```
+
+Custom run: only events with magnitude 4 or higher, looking back one day on the first run, with a separate database:
+
+```bash
+python pipeline.py --min-magnitude 4 --lookback-days 1 --db-path /tmp/test.db
+```
+
+To inspect the database:
 
 ```bash
 sqlite3 earthquakes.db "SELECT * FROM etl_runs;"

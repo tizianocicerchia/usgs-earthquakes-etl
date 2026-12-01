@@ -1,13 +1,14 @@
 import json
-from extract import extract_and_save
-from transform import flatten_events
-from load import init_db, get_updated_after, start_run, upsert_events, finish_run
-import datetime as dt
 import logging
 import sys
 import time
+import argparse
+import datetime as dt
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from extract import extract_and_save
+from transform import flatten_events
+from load import DEFAULT_LOOKBACK_DAYS, init_db, get_updated_after, start_run, upsert_events, finish_run
 
 
 DB_PATH = "earthquakes.db"
@@ -40,11 +41,23 @@ def build_raw_filename(run_id):
     return f"events_run{run_id:04d}_{ts}.geojson"
 
 
-def main():
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="USGS earthquakes ETL pipeline")
+    parser.add_argument("--min-magnitude", type=float, default=2.5,
+                        help="minimum magnitude of the events to download (default: %(default)s)")
+    parser.add_argument("--lookback-days", type=int, default=DEFAULT_LOOKBACK_DAYS,
+                        help="days to look back on the first run (default: %(default)s)")
+    parser.add_argument("--db-path", default=DB_PATH,
+                        help="SQLite database file (default: %(default)s)")
+    return parser.parse_args()
+
+
+def main(args):
     setup_logging()
-    conn = init_db(DB_PATH)
+    conn = init_db(args.db_path)
     try:
-        updated_after = get_updated_after(conn)
+        updated_after = get_updated_after(conn, lookback_days=args.lookback_days)
         run_id = start_run(conn, updated_after)
         logger.info("Run %d started (updatedafter=%s)", run_id, updated_after)
 
@@ -52,7 +65,7 @@ def main():
             params = {
                 "format": "geojson", 
                 "updatedafter" : updated_after, 
-                "minmagnitude": 2.5, 
+                "minmagnitude": args.min_magnitude, 
                 "limit": 20000}
             file_name = build_raw_filename(run_id)
             text = extract_and_save(params, file_name)
@@ -72,4 +85,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(parse_args())
