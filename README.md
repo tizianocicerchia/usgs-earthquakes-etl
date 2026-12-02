@@ -4,8 +4,6 @@ A small ETL pipeline in Python that downloads earthquake data from the USGS API,
 
 This is a personal project built for learning purposes: its goal is to understand how an ETL pipeline works end to end (extraction, transformation, loading, incremental updates, run tracking, logging) using a simple, real-world example. It is intentionally small and not meant for production use.
 
-**Current state:** the pipeline is complete and working as it is: it extracts, transforms and loads data incrementally, tracks every run and writes logs. It can be enriched in several ways (see [Possible improvements](#possible-improvements)), but nothing listed there is needed to run it.
-
 ## The data
 
 The [USGS](https://earthquake.usgs.gov/) (United States Geological Survey) publishes data on earthquakes worldwide. It offers both static feeds (latest hour, day, week, month, optionally filtered by magnitude) and a query API, documented at https://earthquake.usgs.gov/fdsnws/event/1/. This project uses the query API, which allows filtering by date, magnitude, last update time and more.
